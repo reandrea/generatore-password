@@ -1,0 +1,25 @@
+# Il repo è servito da GitHub Pages: qui va solo ciò che serve all'app
+
+# Dipendenze, build e test (solo sviluppo locale)
+node_modules/
+package.json
+package-lock.json
+test/
+
+# Strumenti di sviluppo e AI
+.impeccable/
+.claude/
+.playwright-mcp/
+.vscode/
+.idea/
+
+# Segreti
+.env
+*.env
+
+# Sistema e temporanei
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp

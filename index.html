@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Generatore di password</title>
+	<meta name="description"
+		content="Crea password casuali, passphrase da ricordare e PIN direttamente nel browser con Web Crypto. Niente viene inviato.">
+	<meta name="theme-color" content="#EEF1F4">
+	<link rel="icon" type="image/svg+xml" href="src/img/favicon.svg">
+	<link rel="preload" href="src/font/BricolageGrotesque.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="preload" href="src/font/JetBrainsMono.woff2" as="font" type="font/woff2" crossorigin>
+	<link href="src/css/output.css" rel="stylesheet">
+</head>
+
+<body class="min-h-dvh">
+	<div class="mx-auto w-full max-w-[960px] px-4 pt-10 pb-12 sm:px-6 sm:pt-16">
+		<header class="max-w-2xl">
+			<h1 class="text-[2.25rem] leading-[1.05] font-semibold tracking-tight sm:text-5xl">Generatore di password</h1>
+			<p class="mt-4 text-lg text-ink-soft">Password casuali, passphrase da ricordare e PIN, creati nel tuo browser con Web Crypto. Niente viene inviato.</p>
+		</header>
+
+		<main class="mt-10 flex flex-col gap-6">
+			<!-- La busta: il momento della pagina -->
+			<section id="envelope" class="envelope" data-masked="false" data-strength="strong" aria-labelledby="envelopeTitle">
+				<h2 id="envelopeTitle" class="sr-only">Password generata</h2>
+				<div class="tear-strip">
+					<span class="tear-tab">Riservato</span>
+					<span class="num"><span id="serial">Busta n. 0001</span> · <span id="char-count">16</span> caratteri</span>
+				</div>
+
+				<div class="envelope-body">
+					<div class="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+						<div class="window flex-1">
+							<div id="password-display" class="password" aria-live="polite"></div>
+							<div class="tint" aria-hidden="true"><span id="masked-label">16 caratteri nascosti</span></div>
+						</div>
+						<div class="flex items-center gap-2 self-end sm:self-center">
+							<button type="button" id="btn-toggle-mask" class="icon-btn" aria-pressed="false" aria-label="Nascondi la password" title="Nascondi la password">
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+									<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+									<circle cx="12" cy="12" r="3" />
+								</svg>
+							</button>
+							<button type="button" id="btn-regenerate" class="icon-btn" aria-label="Genera una nuova password" title="Genera una nuova password (Spazio)">
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+									<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5" />
+								</svg>
+							</button>
+							<button type="button" id="btn-copy" class="btn-copy">
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+									<rect width="13" height="13" x="9" y="9" rx="2" />
+									<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+								</svg>
+								<span id="btn-copy-text">Copia</span>
+							</button>
+						</div>
+					</div>
+
+					<div class="mt-5">
+						<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+							<p><span id="strength-label" class="strength-label">Molto forte</span> <span class="num font-mono text-sm text-ink-soft">· <span id="entropy-bits">105</span> bit di entropia</span></p>
+							<p class="flex items-center gap-3 font-mono text-sm text-ink-muted" aria-label="Legenda: lettere in inchiostro, cifre in blu, simboli in rosso">
+								<span>Aa lettere</span>
+								<span class="text-tint">09 cifre</span>
+								<span class="text-reserved">#! simboli</span>
+							</p>
+						</div>
+						<div class="meter mt-3" role="meter" aria-labelledby="strength-label" aria-valuemin="0" aria-valuemax="128" aria-valuenow="105" id="meter">
+							<div id="meter-fill" class="meter-fill"></div>
+							<span class="meter-tick" style="left: 31.25%"></span>
+							<span class="meter-tick" style="left: 46.875%"></span>
+							<span class="meter-tick" style="left: 62.5%"></span>
+						</div>
+						<p id="strength-tip" class="hint mt-3"></p>
+					</div>
+				</div>
+			</section>
+
+			<!-- Modalità -->
+			<div class="segmented" role="tablist" aria-label="Tipo di password">
+				<button type="button" role="tab" id="tab-random" class="tab-btn" data-mode="random" aria-selected="true" aria-controls="panel-random">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<rect width="18" height="18" x="3" y="3" rx="3" />
+						<path d="M8.5 8.5h.01M15.5 15.5h.01M15.5 8.5h.01M8.5 15.5h.01" />
+					</svg>
+					Casuale
+				</button>
+				<button type="button" role="tab" id="tab-passphrase" class="tab-btn" data-mode="passphrase" aria-selected="false" aria-controls="panel-passphrase">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M4 7h16M4 12h10M4 17h13" />
+					</svg>
+					Passphrase
+				</button>
+				<button type="button" role="tab" id="tab-pin" class="tab-btn" data-mode="pin" aria-selected="false" aria-controls="panel-pin">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M7 6h.01M12 6h.01M17 6h.01M7 11h.01M12 11h.01M17 11h.01M7 16h.01M12 16h.01M17 16h.01M12 21h.01" />
+					</svg>
+					PIN
+				</button>
+			</div>
+
+			<!-- Impostazioni -->
+			<section class="panel" aria-label="Impostazioni">
+				<!-- Casuale -->
+				<div id="panel-random" class="mode-panel flex flex-col gap-6" data-panel="random" role="tabpanel" aria-labelledby="tab-random">
+					<div>
+						<div class="flex flex-wrap items-center justify-between gap-3">
+							<label for="random-length-slider" class="field-label">Lunghezza <span id="random-length-val" class="field-value">16</span> <span class="text-ink-muted">caratteri</span></label>
+							<div class="flex gap-1" role="group" aria-label="Lunghezze consigliate">
+								<button type="button" class="chip preset-len-btn" data-len="12">12</button>
+								<button type="button" class="chip preset-len-btn" data-len="16">16</button>
+								<button type="button" class="chip preset-len-btn" data-len="24">24</button>
+								<button type="button" class="chip preset-len-btn" data-len="32">32</button>
+								<button type="button" class="chip preset-len-btn" data-len="64">64</button>
+							</div>
+						</div>
+						<input type="range" id="random-length-slider" class="range mt-3" min="6" max="128" value="16">
+					</div>
+
+					<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+						<label class="option"><span>Maiuscole <small>A-Z</small></span><input type="checkbox" id="chk-uppercase" checked></label>
+						<label class="option"><span>Minuscole <small>a-z</small></span><input type="checkbox" id="chk-lowercase" checked></label>
+						<label class="option"><span>Numeri <small>0-9</small></span><input type="checkbox" id="chk-numbers" checked></label>
+						<label class="option"><span>Simboli <small>!@#$…</small></span><input type="checkbox" id="chk-symbols" checked></label>
+					</div>
+
+					<div class="grid gap-3 sm:grid-cols-2">
+						<label class="option"><span>Escludi caratteri ambigui <small class="font-mono">0 O o l 1 I |</small></span><input type="checkbox" id="chk-ambiguous"></label>
+						<label class="option"><span>Evita parentesi e simboli simili <small>Più facile da scrivere sul telefono</small></span><input type="checkbox" id="chk-similar"></label>
+					</div>
+				</div>
+
+				<!-- Passphrase -->
+				<div id="panel-passphrase" class="mode-panel flex flex-col gap-6" data-panel="passphrase" role="tabpanel" aria-labelledby="tab-passphrase" hidden>
+					<p class="note">Il metodo Diceware sceglie parole a caso da un elenco, come lanciare dei dadi. Una frase di 4 o 5 parole è facile da ricordare e da scrivere, e resta difficile da indovinare.</p>
+
+					<div>
+						<div class="flex flex-wrap items-center justify-between gap-3">
+							<label for="passphrase-words-slider" class="field-label">Parole <span id="passphrase-words-val" class="field-value">4</span></label>
+							<span class="hint">Consigliate 4 o 5</span>
+						</div>
+						<input type="range" id="passphrase-words-slider" class="range mt-3" min="3" max="8" value="4">
+					</div>
+
+					<div class="grid gap-4 sm:grid-cols-3">
+						<div>
+							<label for="passphrase-lang" class="field-label mb-2 block">Elenco di parole</label>
+							<select id="passphrase-lang" class="select">
+								<option value="it">Italiano</option>
+								<option value="en">Inglese (EFF)</option>
+							</select>
+						</div>
+						<div>
+							<label for="passphrase-separator" class="field-label mb-2 block">Separatore</label>
+							<select id="passphrase-separator" class="select">
+								<option value="-">Trattino (-)</option>
+								<option value="_">Trattino basso (_)</option>
+								<option value=".">Punto (.)</option>
+								<option value=" ">Spazio</option>
+								<option value="random-num">Numero casuale</option>
+								<option value="random-sym">Simbolo casuale</option>
+							</select>
+						</div>
+						<div>
+							<label for="passphrase-capitalization" class="field-label mb-2 block">Maiuscole</label>
+							<select id="passphrase-capitalization" class="select">
+								<option value="title">Iniziale maiuscola</option>
+								<option value="lower">Tutto minuscolo</option>
+								<option value="upper">Tutto maiuscolo</option>
+							</select>
+						</div>
+					</div>
+
+					<div class="grid gap-3 sm:grid-cols-2">
+						<label class="option"><span>Aggiungi una cifra</span><input type="checkbox" id="chk-pass-number" checked></label>
+						<label class="option"><span>Aggiungi un simbolo alla fine</span><input type="checkbox" id="chk-pass-symbol"></label>
+					</div>
+				</div>
+
+				<!-- PIN -->
+				<div id="panel-pin" class="mode-panel flex flex-col gap-6" data-panel="pin" role="tabpanel" aria-labelledby="tab-pin" hidden>
+					<div>
+						<div class="flex flex-wrap items-center justify-between gap-3">
+							<label for="pin-length-slider" class="field-label">Lunghezza <span id="pin-length-val" class="field-value">6</span> <span class="text-ink-muted">cifre</span></label>
+							<div class="flex gap-1" role="group" aria-label="Lunghezze comuni">
+								<button type="button" class="chip preset-pin-btn" data-len="4" title="Carte e bancomat">4</button>
+								<button type="button" class="chip preset-pin-btn" data-len="6" title="Telefono e app">6</button>
+								<button type="button" class="chip preset-pin-btn" data-len="8">8</button>
+							</div>
+						</div>
+						<input type="range" id="pin-length-slider" class="range mt-3" min="4" max="16" value="6">
+						<p class="hint mt-2">4 cifre per carte e bancomat, 6 per telefono e app</p>
+					</div>
+
+					<div class="grid gap-3 sm:grid-cols-2">
+						<label class="option"><span>Evita sequenze <small class="font-mono">1234, 9876</small></span><input type="checkbox" id="chk-pin-consecutive" checked></label>
+						<label class="option"><span>Evita cifre ripetute di fila <small class="font-mono">1111, 7777</small></span><input type="checkbox" id="chk-pin-repeated" checked></label>
+					</div>
+				</div>
+			</section>
+
+			<!-- Tempi di attacco -->
+			<section class="panel" aria-labelledby="attackTitle">
+				<h2 id="attackTitle" class="panel-title">Quanto tempo servirebbe per indovinarla</h2>
+				<p class="hint mt-1">Stima teorica: in media basta provare metà delle combinazioni</p>
+				<div class="mt-4 overflow-x-auto">
+					<table class="attack-table">
+						<thead>
+							<tr><th scope="col">Scenario</th><th scope="col">Velocità</th><th scope="col">Tempo</th></tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Accesso online<br><span class="hint">Con limiti ai tentativi di login</span><span class="speed-inline">100 al secondo</span></td>
+								<td class="speed">100 al secondo</td>
+								<td class="time" id="crack-online">–</td>
+							</tr>
+							<tr>
+								<td>Database rubato<br><span class="hint">Hash veloci (MD5, SHA-256) su GPU</span><span class="speed-inline">100 miliardi/s</span></td>
+								<td class="speed">100 miliardi/s</td>
+								<td class="time" id="crack-offline">–</td>
+							</tr>
+							<tr>
+								<td>Grande infrastruttura<br><span class="hint">Migliaia di GPU in parallelo</span><span class="speed-inline">10 000 miliardi/s</span></td>
+								<td class="speed">10 000 miliardi/s</td>
+								<td class="time" id="crack-super">–</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<!-- Cronologia -->
+			<section class="panel" aria-labelledby="historyTitle">
+				<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+					<h2 id="historyTitle" class="panel-title">Cronologia della sessione</h2>
+					<button type="button" id="btn-clear-history" class="text-link" hidden>Svuota</button>
+				</div>
+				<p class="hint mt-1">Le password che copi o rigeneri restano solo in questa pagina: chiudendola spariscono.</p>
+				<div id="history-list" class="mt-4"></div>
+				<p id="empty-history" class="mt-4 text-ink-soft">Ancora niente: copia una password o premi <span class="kbd">Spazio</span> per generarne una nuova</p>
+			</section>
+		</main>
+
+		<footer class="mt-14 space-y-1 border-t border-line pt-5 text-sm text-ink-soft">
+			<p>Le password vengono create sul tuo dispositivo con l'API Web Crypto del browser: niente viene inviato o salvato altrove.</p>
+			<p>
+				Realizzato da
+				<a href="https://andrearecce.it/" target="_blank" rel="me noopener noreferrer" class="footer-link">Andrea Recce</a>.
+				<a href="https://github.com/reandrea/generatore-password" target="_blank" rel="noopener noreferrer" class="footer-link">Codice sorgente</a>.
+			</p>
+		</footer>
+	</div>
+
+	<script type="module" src="src/js/app.js"></script>
+</body>
+
+</html>
